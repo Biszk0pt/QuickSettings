@@ -338,41 +338,6 @@ class NativeTileManager(
         private var lastShellBtLookupMs: Long = 0L
         @Volatile
         private var cachedShellBtDeviceName: String? = null
-
-        private const val INTERNAL_VOLUME_SUPPRESS_WINDOW_MS = 1200L
-        private val internalVolumeInteractionCount = java.util.concurrent.atomic.AtomicInteger(0)
-        @Volatile
-        private var lastInternalVolumeChangeUptimeMs: Long = 0L
-
-        fun markInternalVolumeAdjustment(nowUptimeMs: Long = android.os.SystemClock.uptimeMillis()) {
-            lastInternalVolumeChangeUptimeMs = nowUptimeMs
-        }
-
-        fun setInternalVolumeInteractionActive(
-            active: Boolean,
-            nowUptimeMs: Long = android.os.SystemClock.uptimeMillis()
-        ) {
-            if (active) {
-                internalVolumeInteractionCount.incrementAndGet()
-                lastInternalVolumeChangeUptimeMs = nowUptimeMs
-            } else {
-                lastInternalVolumeChangeUptimeMs = nowUptimeMs
-                internalVolumeInteractionCount.updateAndGet { current -> (current - 1).coerceAtLeast(0) }
-            }
-        }
-
-        fun shouldSuppressExternalVolumeDismiss(
-            nowUptimeMs: Long = android.os.SystemClock.uptimeMillis()
-        ): Boolean {
-            if (internalVolumeInteractionCount.get() > 0) return true
-            val lastMs = lastInternalVolumeChangeUptimeMs
-            return lastMs > 0L && (nowUptimeMs - lastMs) in 0L..INTERNAL_VOLUME_SUPPRESS_WINDOW_MS
-        }
-
-        internal fun resetInternalVolumeSuppressionForTest() {
-            internalVolumeInteractionCount.set(0)
-            lastInternalVolumeChangeUptimeMs = 0L
-        }
         private val shellQueryLock = Any()
 
         @Volatile
@@ -584,30 +549,49 @@ class NativeTileManager(
         }
     }
 
-    private fun initTorch() {
-        cameraManager?.let { cm ->
+    /**
+     * Picks the camera whose flash unit we drive. Every camera id is probed on its own: one id that
+     * throws (some OEM/logical ids do) must not abort the search, as it used to, leaving the torch
+     * permanently without a camera id.
+     */
+    private fun resolveTorchCameraId(cm: CameraManager): String? {
+        var firstWithFlash: String? = null
+        val ids = try {
+            cm.cameraIdList
+        } catch (e: Exception) {
+            Log.w("NativeTileManager", "Torch: cannot list cameras: ${e.message}")
+            return null
+        }
+        for (id in ids) {
             try {
-                for (id in cm.cameraIdList) {
-                    val characteristics = cm.getCameraCharacteristics(id)
-                    val hasFlash = characteristics.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-                    val facing = characteristics.get(CameraCharacteristics.LENS_FACING)
-                    if (hasFlash && facing == CameraCharacteristics.LENS_FACING_BACK) {
-                        torchCameraId = id
-                        break
-                    }
+                val characteristics = cm.getCameraCharacteristics(id)
+                if (characteristics.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) != true) continue
+                if (firstWithFlash == null) firstWithFlash = id
+                if (characteristics.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK) {
+                    return id
                 }
-                val cb = object : CameraManager.TorchCallback() {
-                    override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
-                        if (cameraId == torchCameraId) {
-                            _isTorchEnabled.value = enabled
-                        }
-                    }
-                }
-                torchCallback = cb
-                cm.registerTorchCallback(cb, handler)
             } catch (e: Exception) {
-                Log.w("NativeTileManager", "Torch setup failed: ${e.message}")
+                Log.w("NativeTileManager", "Torch: skipping camera $id: ${e.message}")
             }
+        }
+        return firstWithFlash
+    }
+
+    private fun initTorch() {
+        val cm = cameraManager ?: return
+        torchCameraId = resolveTorchCameraId(cm)
+        try {
+            val cb = object : CameraManager.TorchCallback() {
+                override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+                    if (cameraId == torchCameraId) {
+                        _isTorchEnabled.value = enabled
+                    }
+                }
+            }
+            torchCallback = cb
+            cm.registerTorchCallback(cb, handler)
+        } catch (e: Exception) {
+            Log.w("NativeTileManager", "Torch callback setup failed: ${e.message}")
         }
     }
 
@@ -1803,6 +1787,10 @@ class NativeTileManager(
                                 mode = customConfig.executionMode,
                                 fallbackIntent = fallbackIntent
                             )
+                        } else {
+                            // No command to run (e.g. torch has none by default): use the native
+                            // implementation instead of silently doing nothing.
+                            executeNativeSdkToggle(tile.id)
                         }
                     }
                 }
@@ -1995,6 +1983,10 @@ class NativeTileManager(
             "aod" -> if (!_isAodEnabled.value) "settings put secure doze_always_on 1" else "settings put secure doze_always_on 0"
             "ambient_display" -> if (!_isAmbientDisplayEnabled.value) "settings put secure doze_enabled 1" else "settings put secure doze_enabled 0"
             "caffeine" -> if (!_isCaffeineEnabled.value) "settings put system screen_off_timeout 2147483647" else "settings put system screen_off_timeout ${defaultCaffeineTimeout}"
+            // These have a working native implementation in executeNativeSdkToggle() but no shell
+            // equivalent. "cmd statusbar click-tile flashlight" is NOT valid (click-tile needs a
+            // TileService component name), so in Shizuku/Root mode the tap used to do nothing.
+            "torch", "dnd", "dark_mode", "heads_up", "screenrecord", "settings", "customize" -> null
             // Universal custom ROM & statusbar click-tile invocation
             else -> "cmd statusbar click-tile $specifier"
         }
@@ -2150,7 +2142,6 @@ class NativeTileManager(
 
     fun setRingerMode(mode: Int) {
         val am = audioManager ?: return
-        markInternalVolumeAdjustment()
         val targetMode = when (mode) {
             AudioManager.RINGER_MODE_SILENT -> AudioManager.RINGER_MODE_SILENT
             AudioManager.RINGER_MODE_VIBRATE -> AudioManager.RINGER_MODE_VIBRATE
@@ -2204,13 +2195,22 @@ class NativeTileManager(
     }
 
     fun toggleTorch() {
-        val target = !_isTorchEnabled.value
+        val cm = cameraManager ?: return
+        // The camera id may have been missing at start-up (probe failed); try again on demand.
+        val id = torchCameraId
+            ?: resolveTorchCameraId(cm)?.also { torchCameraId = it }
+        if (id == null) {
+            Log.w("NativeTileManager", "Torch toggle: no flash-capable camera found")
+            return
+        }
+        val previous = _isTorchEnabled.value
+        val target = !previous
         _isTorchEnabled.value = target
         try {
-            torchCameraId?.let { id ->
-                cameraManager?.setTorchMode(id, target)
-            }
+            cm.setTorchMode(id, target)
         } catch (e: Exception) {
+            // Roll the optimistic UI state back; the torch callback keeps it in sync afterwards.
+            _isTorchEnabled.value = previous
             Log.w("NativeTileManager", "Torch toggle error: ${e.message}")
         }
     }
@@ -2515,18 +2515,47 @@ class NativeTileManager(
     }
 
     fun setBrightness(value: Int) {
-        val minB = PanelPreferences.minBrightness.value
-        val maxB = PanelPreferences.maxBrightness.value
+        // Never go outside what the device accepts, whatever the stored preference says.
+        val deviceMin = BrightnessRange.min
+        val deviceMax = BrightnessRange.max
+        val minB = PanelPreferences.minBrightness.value.coerceIn(deviceMin, deviceMax)
+        val maxB = PanelPreferences.maxBrightness.value.coerceIn(minB, deviceMax)
         val clamped = value.coerceIn(minB, maxB)
         _brightness.value = clamped
+
+        // screen_brightness is ignored while adaptive brightness is on, so dragging the slider
+        // would appear to do nothing. Switch to manual first (SuperShade does the same).
+        val autoWasOn = try {
+            Settings.System.getInt(
+                contentResolver,
+                Settings.System.SCREEN_BRIGHTNESS_MODE,
+                Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+            ) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+        } catch (_: Exception) {
+            false
+        }
+        if (autoWasOn) {
+            _isAutoBrightnessEnabled.value = false
+        }
+
         if (privilegeEngine.hasWriteSettingsPermission()) {
             try {
+                if (autoWasOn) {
+                    Settings.System.putInt(
+                        contentResolver,
+                        Settings.System.SCREEN_BRIGHTNESS_MODE,
+                        Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                    )
+                }
                 Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, clamped)
             } catch (e: Exception) {
                 Log.w("NativeTileManager", "Set brightness failed: ${e.message}")
             }
         } else {
             scope.launch {
+                if (autoWasOn) {
+                    privilegeEngine.executeCommand("settings put system screen_brightness_mode 0")
+                }
                 privilegeEngine.executeCommand("settings put system screen_brightness $clamped")
             }
         }
@@ -2570,7 +2599,6 @@ class NativeTileManager(
     }
 
     fun setStreamVolume(streamType: Int, fraction: Float) {
-        markInternalVolumeAdjustment()
         audioManager?.let { am ->
             val max = am.getStreamMaxVolume(streamType)
             val index = (fraction * max).toInt().coerceIn(0, max)

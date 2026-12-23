@@ -28,14 +28,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.PlatformTextStyle
@@ -83,8 +81,9 @@ fun Brightness2x2ComplicationTile(
     val isDark = LocalIsDarkTheme.current
     val scheme = MaterialTheme.colorScheme
 
-    val safeMin = minBrightness.coerceAtLeast(1)
-    val safeMax = maxBrightness.coerceAtLeast(safeMin + 1)
+    val deviceBrightnessMax = com.example.system.BrightnessRange.max
+    val safeMin = minBrightness.coerceIn(com.example.system.BrightnessRange.min, deviceBrightnessMax - 1)
+    val safeMax = maxBrightness.coerceIn(safeMin + 1, deviceBrightnessMax)
     val clampedBrightness = brightness.coerceIn(safeMin, safeMax)
     val stepDelta = ((safeMax - safeMin) * 0.10f).roundToInt().coerceAtLeast(1)
 
@@ -99,33 +98,10 @@ fun Brightness2x2ComplicationTile(
         }
     }
 
-    val tileScope = currentEffectiveTileStylingScope()
-    val tileQqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
-    val tileLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
-    val qsTileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
-    val qsTileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
-    val qsShowQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
-    val qsEnableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
-    val tileOutlineEnabled = when (tileScope) {
-        TileStylingScope.QQS -> tileQqsGlobal.tileOutlineEnabled
-        TileStylingScope.LANDSCAPE_QS -> tileLandscapeLayout.globalSettings.tileOutlineEnabled
-        TileStylingScope.PORTRAIT_QS -> qsTileOutlineEnabled
-    }
-    val tileOutlineThicknessDp = when (tileScope) {
-        TileStylingScope.QQS -> tileQqsGlobal.tileOutlineThicknessDp
-        TileStylingScope.LANDSCAPE_QS -> tileLandscapeLayout.globalSettings.tileOutlineThicknessDp
-        TileStylingScope.PORTRAIT_QS -> qsTileOutlineThicknessDp
-    }
-    val showQsTileGradient = when (tileScope) {
-        TileStylingScope.QQS -> tileQqsGlobal.showTileGradient
-        TileStylingScope.LANDSCAPE_QS -> tileLandscapeLayout.globalSettings.showTileGradient
-        TileStylingScope.PORTRAIT_QS -> qsShowQsTileGradient
-    }
-    val enableTileTopRim = when (tileScope) {
-        TileStylingScope.QQS -> tileQqsGlobal.enableTileTopRim
-        TileStylingScope.LANDSCAPE_QS -> tileLandscapeLayout.globalSettings.enableTileTopRim
-        TileStylingScope.PORTRAIT_QS -> qsEnableTileTopRim
-    }
+    val tileOutlineEnabled by PanelPreferences.tileOutlineEnabled.collectAsState()
+    val tileOutlineThicknessDp by PanelPreferences.tileOutlineThicknessDp.collectAsState()
+    val showQsTileGradient by PanelPreferences.showQsTileGradient.collectAsState()
+    val enableTileTopRim by PanelPreferences.enableTileTopRim.collectAsState()
 
     val preset = largeTileStyle?.preset ?: LargeTileStylePreset.DEFAULT
     val isEffectiveOutline = tileOutlineEnabled || preset == LargeTileStylePreset.OUTLINE
@@ -134,7 +110,7 @@ fun Brightness2x2ComplicationTile(
     val effectiveTopRim = (largeTileStyle?.topRimOverride ?: enableTileTopRim) && !isEffectiveOutline
 
     val avgGradLuminance = (resolvedAccent.luminance() + scheme.tertiary.luminance()) * 0.5f
-    val onGradientFg = if (avgGradLuminance > 0.22f) Color(0xFF101318) else Color.White
+    val onGradientFg = if (avgGradLuminance > 0.48f) Color(0xFF101318) else Color.White
 
     val containerBg = remember(preset, isEffectiveOutline, isSolidGradient, inactiveTrackColor, resolvedAccent, isDark) {
         when {
@@ -217,14 +193,8 @@ fun Brightness2x2ComplicationTile(
     val canStepUp = clampedBrightness < safeMax
     val canStepDown = clampedBrightness > safeMin
 
-    val currentSliderInteractionChanged by rememberUpdatedState(LocalOnSliderInteractionChanged.current)
-
     Box(
         modifier = modifier
-            .verticalComplicationCellGuard(
-                enabled = isInteractive,
-                onSliderInteractionChanged = currentSliderInteractionChanged
-            )
             .panelTopRim(enabled = effectiveTopRim, shape = outerShape, baseColor = rimBaseColor)
             .let { m ->
                 when {
@@ -253,17 +223,13 @@ fun Brightness2x2ComplicationTile(
                 maxBrightness = safeMax,
                 isVertical = true,
                 style = style,
-                cornerDp = if (style == BrightnessTileSliderStyle.SPLIT_CAPSULE) {
-                    cornerDp.coerceIn(0f, com.example.data.PanelPreferences.MAX_TILE_CORNER_DP)
-                } else {
-                    innerCorner
-                },
+                cornerDp = innerCorner,
                 accentColor = accentColor,
                 inactiveTrackColor = innerSliderTrackBg,
                 isInteractive = isInteractive,
                 largeTileStyle = largeTileStyle,
                 label = label,
-                showLabelInside = false,
+                showLabelInside = showLabelInside,
                 sliderKind = ComplicationSliderKind.BRIGHTNESS,
                 onBrightnessChange = onBrightnessChange,
                 suppressOuterContainerGradient = true,
@@ -374,106 +340,43 @@ fun Brightness2x2ComplicationCell(
     modifier: Modifier = Modifier
 ) {
     val isDark = LocalIsDarkTheme.current
-    val fontScale = LocalDensity.current.fontScale
     val experimentalAdvancedEditMode by PanelPreferences.experimentalAdvancedEditMode.collectAsState()
-    val scope = currentEffectiveTileStylingScope()
-    val isQqsSurface = scope == TileStylingScope.QQS
-    val isLandscapeQs = scope == TileStylingScope.LANDSCAPE_QS
-    val useQqsGlobalStyling = isQqsSurface
-    val qqsGlobal by PanelPreferences.qqsGlobalTileSettings.collectAsState()
-    val qsLandscapeLayout by PanelPreferences.qsLandscapeLayout.collectAsState()
-    val portraitInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
-    val qqsInsideStyles by PanelPreferences.qqsTileInsideStyles.collectAsState()
-    val tileInsideStyles = when (scope) {
-        TileStylingScope.QQS -> qqsInsideStyles
-        TileStylingScope.LANDSCAPE_QS -> qsLandscapeLayout.tileInsideStyles
-        TileStylingScope.PORTRAIT_QS -> portraitInsideStyles
-    }
-    val allowInsideStyle = experimentalAdvancedEditMode || isQqsSurface
-    val perTileInside = if (allowInsideStyle) {
+    val tileInsideStyles by PanelPreferences.tileInsideStyles.collectAsState()
+    val perTileInside = if (experimentalAdvancedEditMode) {
         tileInsideStyles[tile.id]?.takeIf { !it.isDefault }
     } else {
         null
     }
-    val qsDisableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
-    val qsTileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
-    val qsHideTileSubtitles by PanelPreferences.hideTileSubtitles.collectAsState()
-    val qsTileSubtitlesInside by PanelPreferences.tileSubtitlesInside.collectAsState()
-    val disableLabelsInExpanded = when {
-        useQqsGlobalStyling -> qqsGlobal.hideLabels
-        isLandscapeQs -> qsLandscapeLayout.globalSettings.hideLabels
-        else -> qsDisableLabelsInExpanded
-    }
-    val tileLabelsInside = when {
-        useQqsGlobalStyling -> qqsGlobal.labelsInside
-        isLandscapeQs -> qsLandscapeLayout.globalSettings.labelsInside
-        else -> qsTileLabelsInside
-    }
-    val hideTileSubtitles = when {
-        useQqsGlobalStyling -> qqsGlobal.hideSubtitles
-        isLandscapeQs -> qsLandscapeLayout.globalSettings.hideSubtitles
-        else -> qsHideTileSubtitles
-    }
-    val tileSubtitlesInside = when {
-        useQqsGlobalStyling -> qqsGlobal.subtitlesInside
-        isLandscapeQs -> qsLandscapeLayout.globalSettings.subtitlesInside
-        else -> qsTileSubtitlesInside
-    }
-    val useQqsStyling = isQqsSurface
+    val disableLabelsInExpanded by PanelPreferences.disableLabelsInExpanded.collectAsState()
+    val tileLabelsInside by PanelPreferences.tileLabelsInside.collectAsState()
     val qsTileLabelFontSize by PanelPreferences.qsTileLabelFontSize.collectAsState()
     val qsTileSubtitleFontSize by PanelPreferences.qsTileSubtitleFontSize.collectAsState()
     val isAndroidOreoStyle by PanelPreferences.isAndroidOreoStyle.collectAsState()
     val isAndroidMarshmallowStyle by PanelPreferences.isAndroidMarshmallowStyle.collectAsState()
 
-    val forceHideOutsideLabels = LocalForceHideTileOutsideLabels.current
     val effectiveHideLabels = perTileInside?.hideLabel ?: disableLabelsInExpanded
-    val effectiveLabelsInside = if (allowInsideStyle) {
+    val effectiveLabelsInside = if (experimentalAdvancedEditMode) {
         perTileInside?.labelsInside ?: tileLabelsInside
     } else {
         false
     }
-    val effectiveHideSubtitles = effectiveHideLabels || (
-        if (allowInsideStyle) {
-            perTileInside?.hideSubtitle ?: hideTileSubtitles
-        } else {
-            false
-        }
-    )
-    val effectiveSubtitlesInside = if (allowInsideStyle) {
-        perTileInside?.subtitlesInside ?: tileSubtitlesInside
-    } else {
-        false
-    }
-    val showOutsideLabel = !forceHideOutsideLabels && !useQqsStyling && !effectiveHideLabels && !effectiveLabelsInside
-    val showOutsideSubtitle = !forceHideOutsideLabels && !useQqsStyling && !effectiveHideLabels && !effectiveHideSubtitles && !effectiveSubtitlesInside
-    val showAnyOutsideText = showOutsideLabel || showOutsideSubtitle
+    val showOutsideLabel = !effectiveHideLabels && !effectiveLabelsInside
     val effectiveLabel = tile.label.ifBlank { "Brightness" }
-    val safeMin = minBrightness.coerceAtLeast(1)
-    val safeMax = maxBrightness.coerceAtLeast(safeMin + 1)
+    val deviceBrightnessMax = com.example.system.BrightnessRange.max
+    val safeMin = minBrightness.coerceIn(com.example.system.BrightnessRange.min, deviceBrightnessMax - 1)
+    val safeMax = maxBrightness.coerceIn(safeMin + 1, deviceBrightnessMax)
     val pct = (((brightness.coerceIn(safeMin, safeMax) - safeMin).toFloat() / (safeMax - safeMin).toFloat()) * 100f)
         .roundToInt()
         .coerceIn(0, 100)
-
-    val labelReserveDp = computeComplicationOutsideLabelReserveDp(
-        labelFontSizeSp = qsTileLabelFontSize,
-        subtitleFontSizeSp = qsTileSubtitleFontSize,
-        showOutsideLabel = showOutsideLabel,
-        showOutsideSubtitle = showOutsideSubtitle,
-        fontScale = fontScale,
-        subtitleMaxLines = 1,
-        hasExtraMarshmallowOffset = isAndroidMarshmallowStyle
-    )
 
     val (resolvedShapeWidth, resolvedShapeHeight) = resolveComplicationCellShapeDimensions(
         tileWidth = tileWidth,
         tileHeight = tileHeight,
         shapeWidth = shapeWidth,
         shapeHeight = shapeHeight,
-        showOutsideLabel = showAnyOutsideText,
-        labelReserveDp = labelReserveDp
+        showOutsideLabel = showOutsideLabel,
+        labelReserveDp = 34.dp
     )
-
-    val currentCellSliderInteractionChanged by rememberUpdatedState(LocalOnSliderInteractionChanged.current)
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -482,10 +385,6 @@ fun Brightness2x2ComplicationCell(
             .width(tileWidth)
             .height(tileHeight)
             .wrapContentHeight(Alignment.CenterVertically)
-            .verticalComplicationCellGuard(
-                enabled = isInteractive,
-                onSliderInteractionChanged = currentCellSliderInteractionChanged
-            )
     ) {
         Brightness2x2ComplicationTile(
             brightness = brightness,
@@ -498,46 +397,39 @@ fun Brightness2x2ComplicationCell(
             isInteractive = isInteractive,
             largeTileStyle = largeTileStyle,
             label = effectiveLabel,
-            showLabelInside = false,
+            showLabelInside = !showOutsideLabel,
             onBrightnessChange = onBrightnessChange,
             modifier = Modifier.size(width = resolvedShapeWidth, height = resolvedShapeHeight)
         )
-        if (showAnyOutsideText) {
+        if (showOutsideLabel) {
             Spacer(modifier = Modifier.height(4.dp))
             val tileLabelColor = when {
                 isAndroidOreoStyle -> accentColor
                 else -> if (isDark) Color(0xFFCCCCCC) else Color(0xFF333333)
             }
             val tileSubtitleColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-            if (showOutsideLabel) {
-                Text(
-                    text = effectiveLabel,
-                    fontSize = qsTileLabelFontSize.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = tileLabelColor,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(
-                        platformStyle = PlatformTextStyle(includeFontPadding = false)
-                    )
+            Text(
+                text = effectiveLabel,
+                fontSize = qsTileLabelFontSize.sp,
+                fontWeight = FontWeight.Bold,
+                color = tileLabelColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            val subtitleOffset = if (isAndroidMarshmallowStyle) 1.dp else (-1.5).dp
+            Text(
+                text = "${pct}%",
+                fontSize = qsTileSubtitleFontSize.sp,
+                color = tileSubtitleColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.offset(y = subtitleOffset),
+                style = TextStyle(
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
                 )
-            }
-            if (showOutsideSubtitle) {
-                val subtitleOffset = if (isAndroidMarshmallowStyle) 1.dp else 0.dp
-                Text(
-                    text = "${pct}%",
-                    fontSize = qsTileSubtitleFontSize.sp,
-                    color = tileSubtitleColor,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.offset(y = subtitleOffset),
-                    style = TextStyle(
-                        platformStyle = PlatformTextStyle(includeFontPadding = false)
-                    )
-                )
-            }
+            )
         }
     }
 }

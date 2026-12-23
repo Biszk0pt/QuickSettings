@@ -127,13 +127,12 @@ data class QsOverlaySurfaceConfig(
     val a12InactiveThickness: Float = 16f,
     val a12CornerRadius: Float = 8f,
     val qsPanelBackgroundColor: Int? = null,
-    val hideBrightnessSlider: Boolean = false,
     val hideBrightnessPercentage: Boolean = false,
     val hideBrightnessIcon: Boolean = false,
     val showBrightnessPlusMinus: Boolean = false,
     val showBrightnessControlsBackground: Boolean = false,
-    val minBrightness: Int = 1,
-    val maxBrightness: Int = 2047,
+    val minBrightness: Int = com.example.system.BrightnessRange.min,
+    val maxBrightness: Int = com.example.system.BrightnessRange.max,
     val enablePanelTopRim: Boolean = false,
     val enableTileTopRim: Boolean = false,
     val topRimAlpha: Float = 0.20f,
@@ -179,7 +178,6 @@ data class QsOverlaySurfaceConfig(
             val volumeStyle by PanelPreferences.volumeSliderStyle.collectAsState()
             val mediaStyle by PanelPreferences.mediaSliderStyle.collectAsState()
             val syncAll by PanelPreferences.sliderSyncAll.collectAsState()
-            val hideBrightnessSlider by PanelPreferences.hideBrightnessSlider.collectAsState()
             val hideBrightnessPercentage by PanelPreferences.hideBrightnessPercentage.collectAsState()
             val hideBrightnessIcon by PanelPreferences.hideBrightnessIcon.collectAsState()
             val showBrightnessPlusMinus by PanelPreferences.showBrightnessPlusMinus.collectAsState()
@@ -295,7 +293,6 @@ data class QsOverlaySurfaceConfig(
                 a12InactiveThickness = a12InactThick,
                 a12CornerRadius = a12Corner,
                 qsPanelBackgroundColor = qsPanelBg,
-                hideBrightnessSlider = hideBrightnessSlider,
                 hideBrightnessPercentage = hideBrightnessPercentage,
                 hideBrightnessIcon = hideBrightnessIcon,
                 showBrightnessPlusMinus = showBrightnessPlusMinus,
@@ -337,8 +334,8 @@ data class QsOverlaySurfaceConfig(
                     enabledTileShapeId = enabledShape,
                     disabledTileShapeId = disabledShape,
                     replaceCustomXmlWithRoundedShape = json.optBoolean("replace_xml_with_rounded_shape", false),
-                    globalTileActiveCornerDp = json.optDouble("global_tile_active_corner_dp", 22.0).toFloat().coerceIn(0f, com.example.data.PanelPreferences.MAX_TILE_CORNER_DP),
-                    globalTileInactiveCornerDp = json.optDouble("global_tile_inactive_corner_dp", 22.0).toFloat().coerceIn(0f, com.example.data.PanelPreferences.MAX_TILE_CORNER_DP),
+                    globalTileActiveCornerDp = json.optDouble("global_tile_active_corner_dp", 22.0).toFloat().coerceIn(0f, 48f),
+                    globalTileInactiveCornerDp = json.optDouble("global_tile_inactive_corner_dp", 22.0).toFloat().coerceIn(0f, 48f),
                     tileOutlineEnabled = json.optBoolean("tile_outline_enabled", false),
                     tileOutlineThicknessDp = json.optDouble("tile_outline_thickness", 1.2).toFloat().coerceIn(0.5f, 6.0f),
                     showQsTileGradient = json.optBoolean("show_qs_tile_gradient", false),
@@ -347,13 +344,12 @@ data class QsOverlaySurfaceConfig(
                     volumeSliderStyle = ProgressBarStyle.entries.firstOrNull { it.id == volumeStyleStr } ?: ProgressBarStyle.DEFAULT,
                     mediaSliderStyle = ProgressBarStyle.entries.firstOrNull { it.id == mediaStyleStr } ?: ProgressBarStyle.DEFAULT,
                     qsPanelBackgroundColor = qsPanelBgColor,
-                    hideBrightnessSlider = json.optBoolean("hide_brightness_slider", false),
                     hideBrightnessPercentage = json.optBoolean("hide_brightness_percentage", false),
                     hideBrightnessIcon = json.optBoolean("hide_brightness_icon", false),
                     showBrightnessPlusMinus = json.optBoolean("show_brightness_plus_minus", false),
                     showBrightnessControlsBackground = json.optBoolean("show_brightness_controls_background", false),
-                    minBrightness = json.optInt("min_brightness", 1),
-                    maxBrightness = json.optInt("max_brightness", 2047),
+                    minBrightness = json.optInt("min_brightness", com.example.system.BrightnessRange.min),
+                    maxBrightness = json.optInt("max_brightness", com.example.system.BrightnessRange.max),
                     enablePanelTopRim = json.optBoolean("enable_panel_top_rim", false),
                     enableTileTopRim = json.optBoolean("enable_tile_top_rim", false),
                     topRimAlpha = json.optDouble("top_rim_alpha", 0.20).toFloat().coerceIn(0.05f, 0.30f),
@@ -518,12 +514,12 @@ fun QsOverlaySurface(
     }
 
     val enabledTileShape = if (config.replaceCustomXmlWithRoundedShape) {
-        RoundedCornerShape(config.globalTileActiveCornerDp.coerceIn(0f, com.example.data.PanelPreferences.MAX_TILE_CORNER_DP).dp)
+        RoundedCornerShape(config.globalTileActiveCornerDp.coerceIn(0f, 48f).dp)
     } else {
         QsShapeManager.getComposeShape(config.enabledTileShapeId)
     }
     val disabledTileShape = if (config.replaceCustomXmlWithRoundedShape) {
-        RoundedCornerShape(config.globalTileInactiveCornerDp.coerceIn(0f, com.example.data.PanelPreferences.MAX_TILE_CORNER_DP).dp)
+        RoundedCornerShape(config.globalTileInactiveCornerDp.coerceIn(0f, 48f).dp)
     } else {
         QsShapeManager.getComposeShape(config.disabledTileShapeId)
     }
@@ -743,14 +739,13 @@ fun QsOverlaySurface(
                             val previewIsAtMax = previewCurrentB >= config.maxBrightness.toFloat() - 0.5f
                             val previewStep = ((config.maxBrightness - config.minBrightness) * 0.05f).coerceAtLeast(1f)
 
-                            if (!config.hideBrightnessSlider) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .offset(y = qqsBrightnessOffset),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .offset(y = qqsBrightnessOffset),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 if (!config.hideBrightnessIcon) {
                                     BrightnessSliderIcon(
                                         isHighBrightness = previewCurrentB > (config.minBrightness + config.maxBrightness) / 2f,
@@ -827,7 +822,6 @@ fun QsOverlaySurface(
                                     )
                                 }
                             }
-                            }
 
                             // Tiles Row inside container
                             Row(
@@ -888,14 +882,13 @@ fun QsOverlaySurface(
                     val previewIsAtMax = previewCurrentB >= config.maxBrightness.toFloat() - 0.5f
                     val previewStep = ((config.maxBrightness - config.minBrightness) * 0.05f).coerceAtLeast(1f)
 
-                    if (!config.hideBrightnessSlider) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .offset(y = qqsBrightnessOffset),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .offset(y = qqsBrightnessOffset),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         if (!config.hideBrightnessIcon) {
                             BrightnessSliderIcon(
                                 isHighBrightness = previewCurrentB > (config.minBrightness + config.maxBrightness) / 2f,
@@ -971,7 +964,6 @@ fun QsOverlaySurface(
                                 heightDp = 28.dp
                             )
                         }
-                    }
                     }
 
                     // TILES CONTAINER CARD

@@ -1174,7 +1174,7 @@ fun MiscellaneousSection(modifier: Modifier = Modifier) {
 
                         SettingsTitleDescription(
                             title = "Minimum Brightness",
-                            description = "Lowest brightness limit (up to 2047). Default: 1.",
+                            description = "Lowest brightness limit (device accepts ${com.example.system.BrightnessRange.min}–${com.example.system.BrightnessRange.max}). Default: ${com.example.system.BrightnessRange.min}.",
                             descriptionFontSize = 12.sp
                         )
                     }
@@ -1238,7 +1238,7 @@ fun MiscellaneousSection(modifier: Modifier = Modifier) {
 
                         SettingsTitleDescription(
                             title = "Maximum Brightness",
-                            description = "Highest brightness limit (up to 2047). Default: 2047.",
+                            description = "Highest brightness limit (device accepts ${com.example.system.BrightnessRange.min}–${com.example.system.BrightnessRange.max}). Default: ${com.example.system.BrightnessRange.max}.",
                             descriptionFontSize = 12.sp
                         )
                     }

@@ -1676,8 +1676,8 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
             val bevelSensitivity by PanelPreferences.glassBevelSensitivity.collectAsState()
             val qsTransparency by PanelPreferences.qsTransparency.collectAsState()
             val notifTransparency by PanelPreferences.notificationTransparency.collectAsState()
-            val qsPercent = kotlin.math.round(qsTransparency * 100f).toInt().coerceIn(0, 100)
-            val notifPercent = kotlin.math.round(notifTransparency * 100f).toInt().coerceIn(0, 100)
+            val qsPercent = kotlin.math.round(qsTransparency * 100f).toInt().coerceIn(0, 95)
+            val notifPercent = kotlin.math.round(notifTransparency * 100f).toInt().coerceIn(0, 95)
             val blurPercent = kotlin.math.round((containerBlurRadiusDp / 60f) * 100f).toInt().coerceIn(0, 100)
             val bevelPercent = kotlin.math.round(bevelSensitivity * 100f).toInt().coerceIn(0, 100)
 
@@ -1721,9 +1721,9 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
                     valueText = "$qsPercent%",
                     value = qsPercent.toFloat(),
                     onValueChange = {
-                        PanelPreferences.setQsTransparency(context, kotlin.math.round(it).coerceIn(0f, 100f) / 100f)
+                        PanelPreferences.setQsTransparency(context, kotlin.math.round(it).coerceIn(0f, 95f) / 100f)
                     },
-                    valueRange = 0f..100f,
+                    valueRange = 0f..95f,
                     sliderTestTag = "feature_qs_transparency_slider"
                 )
                 FeatureSliderBlock(
@@ -1731,9 +1731,9 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
                     valueText = "$notifPercent%",
                     value = notifPercent.toFloat(),
                     onValueChange = {
-                        PanelPreferences.setNotificationTransparency(context, kotlin.math.round(it).coerceIn(0f, 100f) / 100f)
+                        PanelPreferences.setNotificationTransparency(context, kotlin.math.round(it).coerceIn(0f, 95f) / 100f)
                     },
-                    valueRange = 0f..100f,
+                    valueRange = 0f..95f,
                     sliderTestTag = "feature_notif_transparency_slider"
                 )
             }
@@ -1742,17 +1742,17 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
         FavoriteFeature.DESIGN_CONTAINER_TRANSPARENCY -> {
             val qsTransparency by PanelPreferences.qsTransparency.collectAsState()
             val notifTransparency by PanelPreferences.notificationTransparency.collectAsState()
-            val qsPercent = kotlin.math.round(qsTransparency * 100f).toInt().coerceIn(0, 100)
-            val notifPercent = kotlin.math.round(notifTransparency * 100f).toInt().coerceIn(0, 100)
+            val qsPercent = kotlin.math.round(qsTransparency * 100f).toInt().coerceIn(0, 95)
+            val notifPercent = kotlin.math.round(notifTransparency * 100f).toInt().coerceIn(0, 95)
             Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FeatureSliderBlock(
                     label = "QS Transparency",
                     valueText = "$qsPercent%",
                     value = qsPercent.toFloat(),
                     onValueChange = {
-                        PanelPreferences.setQsTransparency(context, kotlin.math.round(it).coerceIn(0f, 100f) / 100f)
+                        PanelPreferences.setQsTransparency(context, kotlin.math.round(it).coerceIn(0f, 95f) / 100f)
                     },
-                    valueRange = 0f..100f,
+                    valueRange = 0f..95f,
                     sliderTestTag = "feature_qs_transparency_slider"
                 )
                 FeatureSliderBlock(
@@ -1760,9 +1760,9 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
                     valueText = "$notifPercent%",
                     value = notifPercent.toFloat(),
                     onValueChange = {
-                        PanelPreferences.setNotificationTransparency(context, kotlin.math.round(it).coerceIn(0f, 100f) / 100f)
+                        PanelPreferences.setNotificationTransparency(context, kotlin.math.round(it).coerceIn(0f, 95f) / 100f)
                     },
-                    valueRange = 0f..100f,
+                    valueRange = 0f..95f,
                     sliderTestTag = "feature_notif_transparency_slider"
                 )
             }
@@ -1792,6 +1792,16 @@ internal fun RenderQsDesignFeatureActions(feature: FavoriteFeature, modifier: Mo
                     FeatureSliderBlock("Button Spacing", "${spacing.roundToInt()} dp", spacing, { PanelPreferences.setFooterSpacing(context, it) }, 0f..20f)
                 }
             }
+        }
+
+        FavoriteFeature.DESIGN_BRIGHTNESS_BOTTOM -> {
+            val moveBottom by PanelPreferences.brightnessAtBottom.collectAsState()
+            FeatureSwitchRow(
+                label = "Brightness Bar at Bottom",
+                checked = moveBottom,
+                onCheckedChange = { PanelPreferences.setBrightnessAtBottom(context, it) },
+                modifier = modifier
+            )
         }
 
         FavoriteFeature.DESIGN_BRIGHTNESS_QQS -> {
@@ -2052,44 +2062,12 @@ internal fun RenderQsTweaksFeatureActions(feature: FavoriteFeature, modifier: Mo
             )
         }
 
-        FavoriteFeature.TWEAKS_HIDE_QQS_TILES -> {
-            val hideQqsTiles by PanelPreferences.hideQqsTiles.collectAsState()
-            FeatureSwitchRow(
-                label = "Hide QQS Tiles",
-                checked = hideQqsTiles,
-                onCheckedChange = { PanelPreferences.setHideQqsTiles(context, it) },
-                modifier = modifier,
-                switchTestTag = "feature_hide_qqs_tiles_switch"
-            )
-        }
-
         FavoriteFeature.TWEAKS_HIDE_QQS_EMPTY_NOTIF -> {
             val hideEmpty by PanelPreferences.hideQqsEmptyNotifLabels.collectAsState()
             FeatureSwitchRow(
                 label = "Hide Empty Notification Hint",
                 checked = hideEmpty,
                 onCheckedChange = { PanelPreferences.setHideQqsEmptyNotifLabels(context, it) },
-                modifier = modifier
-            )
-        }
-
-        FavoriteFeature.TWEAKS_HIDE_BRIGHTNESS_SLIDER -> {
-            val hideSlider by PanelPreferences.hideBrightnessSlider.collectAsState()
-            FeatureSwitchRow(
-                label = "Hide Brightness Slider",
-                checked = hideSlider,
-                onCheckedChange = { PanelPreferences.setHideBrightnessSlider(context, it) },
-                modifier = modifier,
-                switchTestTag = "feature_hide_brightness_slider_switch"
-            )
-        }
-
-        FavoriteFeature.DESIGN_BRIGHTNESS_BOTTOM -> {
-            val moveBottom by PanelPreferences.brightnessAtBottom.collectAsState()
-            FeatureSwitchRow(
-                label = "Brightness Bar at Bottom",
-                checked = moveBottom,
-                onCheckedChange = { PanelPreferences.setBrightnessAtBottom(context, it) },
                 modifier = modifier
             )
         }
@@ -2659,8 +2637,16 @@ internal fun RenderThemesAndMiscAndAboutActions(feature: FavoriteFeature, modifi
                     label = "Minimum Hardware Brightness",
                     valueText = minBrightness.toString(),
                     value = minBrightness.toFloat(),
-                    onValueChange = { PanelPreferences.setMinBrightness(context, it.roundToInt().coerceIn(1, 2047)) },
-                    valueRange = 1f..2047f
+                    onValueChange = {
+                        PanelPreferences.setMinBrightness(
+                            context,
+                            it.roundToInt().coerceIn(
+                                com.example.system.BrightnessRange.min,
+                                com.example.system.BrightnessRange.max
+                            )
+                        )
+                    },
+                    valueRange = com.example.system.BrightnessRange.min.toFloat()..com.example.system.BrightnessRange.max.toFloat()
                 )
                 FeatureSegmentedChooser(
                     items = presets,
@@ -2673,14 +2659,28 @@ internal fun RenderThemesAndMiscAndAboutActions(feature: FavoriteFeature, modifi
 
         FavoriteFeature.MISC_MAX_BRIGHTNESS -> {
             val maxBrightness by PanelPreferences.maxBrightness.collectAsState()
-            val presets = listOf(255, 511, 1023, 2047)
+            val deviceMaxBrightness = com.example.system.BrightnessRange.max
+            val presets = listOf(
+                deviceMaxBrightness / 4,
+                deviceMaxBrightness / 2,
+                deviceMaxBrightness * 3 / 4,
+                deviceMaxBrightness
+            ).distinct().filter { it >= com.example.system.BrightnessRange.min }
             Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FeatureSliderBlock(
                     label = "Maximum Hardware Brightness",
                     valueText = maxBrightness.toString(),
                     value = maxBrightness.toFloat(),
-                    onValueChange = { PanelPreferences.setMaxBrightness(context, it.roundToInt().coerceIn(1, 2047)) },
-                    valueRange = 1f..2047f
+                    onValueChange = {
+                        PanelPreferences.setMaxBrightness(
+                            context,
+                            it.roundToInt().coerceIn(
+                                com.example.system.BrightnessRange.min,
+                                deviceMaxBrightness
+                            )
+                        )
+                    },
+                    valueRange = com.example.system.BrightnessRange.min.toFloat()..deviceMaxBrightness.toFloat()
                 )
                 FeatureSegmentedChooser(
                     items = presets,

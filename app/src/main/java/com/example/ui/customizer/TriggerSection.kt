@@ -72,6 +72,7 @@ fun TriggerSection(modifier: Modifier = Modifier) {
     val overrideSystemQs by PanelPreferences.overrideSystemQs.collectAsState()
     val strictShadeDetection by PanelPreferences.strictShadeDetection.collectAsState()
     val autoSystemPanelClosing by PanelPreferences.autoSystemPanelClosing.collectAsState()
+    val blockSystemShade by PanelPreferences.blockSystemShade.collectAsState()
     val detectorCooldownMs by PanelPreferences.detectorCooldownMs.collectAsState()
     val panelReplacementDelayMs by PanelPreferences.panelReplacementDelayMs.collectAsState()
     val collapseExpandOptions by PanelPreferences.collapseExpandOptions.collectAsState()
@@ -291,6 +292,75 @@ fun TriggerSection(modifier: Modifier = Modifier) {
                         uncheckedTrackColor = MaterialTheme.colorScheme.surface
                     ),
                     modifier = Modifier.testTag("auto_system_panel_closing_toggle")
+                )
+            }
+        }
+
+        // 3c. Fully disable the stock shade at system level (Shizuku / Root)
+        SettingsCard(
+            shape = CustomizeCardShapes.CenterCard,
+            modifier = Modifier.testTag("block_system_shade_card")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    SettingsTitleDescription(
+                        title = "Completely disable system shade",
+                        description = "Turns the stock notification shade and quick settings off at system level while this panel is active, so they can no longer open, flash or fight with the custom panel. Needs Shizuku or root and \"Override system quick settings\". The stock shade stays available on the lock screen and returns as soon as this option or the panel is turned off. If it ever stays disabled after a crash, turn this option off and on again or reboot.",
+                        descriptionFontSize = 12.sp,
+                        modifier = Modifier.weight(1f),
+                        titleTrailingContent = {
+                            Surface(
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text(
+                                    text = "SHIZUKU / ROOT",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    style = SettingsTypographyDefaults.CompactTextStyle,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    )
+                }
+
+                Switch(
+                    checked = blockSystemShade,
+                    onCheckedChange = { PanelPreferences.setBlockSystemShade(context, it) },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                        uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                        uncheckedTrackColor = MaterialTheme.colorScheme.surface
+                    ),
+                    modifier = Modifier.testTag("block_system_shade_toggle")
                 )
             }
         }

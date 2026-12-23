@@ -116,6 +116,9 @@ class QuickPanelAccessibilityService : AccessibilityService() {
         private var lastPrivilegedShadeCollapseTime = 0L
 
         fun collapseStockNotificationShade(): Boolean {
+            // A stock shade opening while we are supposed to be blocking it means the system
+            // flag was cleared by someone else; set it again (rate limited, no-op if not blocking).
+            com.example.system.SystemShadeBlocker.reassertIfExpected()
             var result = false
             val useAutoClosing = PanelPreferences.autoSystemPanelClosing.value
             val now = System.currentTimeMillis()
@@ -313,7 +316,6 @@ class QuickPanelAccessibilityService : AccessibilityService() {
         private set
 
     private val expansionStage = MutableStateFlow(QsExpansionStage.COLLAPSED)
-    val currentExpansionStage: QsExpansionStage get() = expansionStage.value
     var isPanelShowing = false
         private set
     private var isPendingShowOverlay = false
@@ -850,7 +852,7 @@ class QuickPanelAccessibilityService : AccessibilityService() {
                 "android.media.VOLUME_CHANGED_ACTION",
                 "android.media.STREAM_DEVICES_CHANGED_ACTION",
                 "android.media.RINGER_MODE_CHANGED" -> {
-                    if (isPanelShowing && !NativeTileManager.shouldSuppressExternalVolumeDismiss()) {
+                    if (isPanelShowing) {
                         hideOverlayPanelSmoothly()
                         if (PanelPreferences.enableCustomVolumePanel.value) {
                             context?.let { VolumePanelOverlay.show(it) }
@@ -891,6 +893,9 @@ class QuickPanelAccessibilityService : AccessibilityService() {
         nativeTileManager = NativeTileManager(this, privilegeEngine, serviceScope)
         externalTileScanner = ExternalTileScanner(this)
         tileRegistry = TileRegistry(this, repo, nativeTileManager, externalTileScanner, serviceScope)
+
+        // Disable the stock shade at system level (Shizuku/Root) instead of only racing to collapse it.
+        com.example.system.SystemShadeBlocker.attach(this, this, privilegeEngine)
 
         // Initialize Immersive Mode Detector via Shizuku / Root shell listeners
         immersiveModeDetector = com.example.system.ImmersiveModeDetector(
@@ -2010,14 +2015,7 @@ class QuickPanelAccessibilityService : AccessibilityService() {
             isFocusableInTouchMode = true
             requestFocus()
             setOnKeyListener { _, keyCode, event ->
-                if (keyCode == android.view.KeyEvent.KEYCODE_BACK &&
-                    com.example.system.ComplicationDataHub.activeExpandedFolderId.value != null
-                ) {
-                    if (event.action == android.view.KeyEvent.ACTION_UP) {
-                        com.example.system.ComplicationDataHub.closeAllExpandedFolders()
-                    }
-                    true
-                } else if (PanelPreferences.enableCustomVolumePanel.value &&
+                if (PanelPreferences.enableCustomVolumePanel.value &&
                     (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP ||
                      keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN ||
                      keyCode == android.view.KeyEvent.KEYCODE_VOLUME_MUTE)
@@ -2537,8 +2535,6 @@ class QuickPanelAccessibilityService : AccessibilityService() {
             windowManager?.addView(composeView, panelParams)
             overlayComposeView = composeView
             isPanelShowing = true
-            com.example.system.ComplicationDataHub.captureSystemClipboard(this)
-            composeView.post { com.example.system.ComplicationDataHub.captureSystemClipboard(this) }
             MediaSessionManagerHelper.updateMediaState(force = true)
             if (VolumePanelOverlay.isShowing) {
                 VolumePanelOverlay.bringToFront(this)
@@ -2582,7 +2578,6 @@ class QuickPanelAccessibilityService : AccessibilityService() {
         dismissAnimatedCallback = null
         clearCapturedBackdropBitmap()
         com.example.system.ComplicationDataHub.closeMicroWindow()
-        com.example.system.ComplicationDataHub.closeAllExpandedFolders()
         if (QuickSettingsOverlayService.instance?.isPanelShowing != true) {
             com.example.system.QsAppWidgetHostManager.stopListening()
         }
@@ -2598,6 +2593,8 @@ class QuickPanelAccessibilityService : AccessibilityService() {
     private var isSystemReceiverRegistered = false
 
     override fun onDestroy() {
+        // Hand the stock shade back first (needs the privilege engine, which is torn down below).
+        runCatching { com.example.system.SystemShadeBlocker.detach(this) }
         runCatching { immersiveModeDetector?.stopMonitoring() }
         immersiveModeDetector = null
         if (isSystemReceiverRegistered) {

@@ -323,14 +323,6 @@ enum class FavoriteFeature(
         icon = Icons.Default.DragHandle,
         keywords = "drag handle pill qqs hide"
     ),
-    TWEAKS_HIDE_QQS_TILES(
-        id = "tweaks_hide_qqs_tiles",
-        title = "Hide QQS Tiles",
-        category = CustomizeCategory.QS_TWEAKS,
-        description = "Completely hide quick tiles in the collapsed Quick-Quick Settings view",
-        icon = Icons.Default.VisibilityOff,
-        keywords = "hide qqs tiles quick settings collapsed row grid remove"
-    ),
     TWEAKS_HIDE_QQS_EMPTY_NOTIF(
         id = "tweaks_hide_qqs_empty_notif",
         title = "Hide Empty Notification Hint",
@@ -338,14 +330,6 @@ enum class FavoriteFeature(
         description = "Hide the 'No notifications' placeholder label below QQS",
         icon = Icons.Default.VisibilityOff,
         keywords = "empty notifications placeholder hide qqs"
-    ),
-    TWEAKS_HIDE_BRIGHTNESS_SLIDER(
-        id = "tweaks_hide_brightness_slider",
-        title = "Hide Brightness Slider",
-        category = CustomizeCategory.QS_TWEAKS,
-        description = "Hide the brightness slider bar from Quick Settings and Quick-Quick Settings",
-        icon = Icons.Default.VisibilityOff,
-        keywords = "brightness slider bar hide disable remove qqs"
     ),
     TWEAKS_HIDE_BRIGHTNESS_PERCENT(
         id = "tweaks_hide_brightness_percent",
@@ -698,7 +682,7 @@ enum class FavoriteFeature(
     DESIGN_BRIGHTNESS_BOTTOM(
         id = "design_brightness_bottom",
         title = "Move Brightness to Bottom",
-        category = CustomizeCategory.QS_TWEAKS,
+        category = CustomizeCategory.QS_DESIGN,
         description = "Position brightness slider bar at bottom of Quick Settings panel",
         icon = Icons.Default.Tune,
         keywords = "brightness bar bottom position"
@@ -1035,7 +1019,7 @@ enum class FavoriteFeature(
         id = "misc_min_brightness",
         title = "Minimum Hardware Brightness",
         category = CustomizeCategory.MISCELLANEOUS,
-        description = "Calibrate the lowest hardware brightness value (1–2047)",
+        description = "Calibrate the lowest hardware brightness value (within your device's range)",
         icon = Icons.Default.BrightnessLow,
         keywords = "brightness calibrate min low dim slider range"
     ),
@@ -1043,7 +1027,7 @@ enum class FavoriteFeature(
         id = "misc_max_brightness",
         title = "Maximum Hardware Brightness",
         category = CustomizeCategory.MISCELLANEOUS,
-        description = "Calibrate the peak hardware brightness scale (255, 511, 1023, 2047)",
+        description = "Calibrate the peak hardware brightness value (defaults to your device's maximum)",
         icon = Icons.Default.BrightnessHigh,
         keywords = "brightness calibrate max high peak 255 1023 2047 slider range"
     ),
@@ -1099,7 +1083,7 @@ enum class FavoriteFeature(
         category = CustomizeCategory.ABOUT,
         description = "Version ${com.example.BuildConfig.VERSION_NAME} — control center architecture and overview",
         icon = Icons.Default.Info,
-        keywords = "version ${com.example.BuildConfig.VERSION_NAME} 4.0 about app info"
+        keywords = "version ${com.example.BuildConfig.VERSION_NAME} 3.0 about app info"
     ),
     ABOUT_DEVELOPER(
         id = "about_developer",
